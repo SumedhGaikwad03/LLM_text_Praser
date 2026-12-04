@@ -34,6 +34,10 @@ async function resolveSeedFile(seedDir: string, relativeFile: string): Promise<s
   }
 }
 
+/**
+ * Idempotently seeds only version 1 of each manifest document and queues extraction,
+ * leaving version 2 unseeded so reviewers can upload it to exercise carry-over.
+ */
 export async function seedManifestDocuments(): Promise<void> {
   await runMigrations();
   await fs.mkdir(config.uploadDir, { recursive: true });

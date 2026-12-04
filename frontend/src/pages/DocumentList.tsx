@@ -12,6 +12,10 @@ interface DocumentListProps {
   onOpenDocument: (documentId: string) => void;
 }
 
+/**
+ * Landing queue view listing documents with status, version, and review counts.
+ * Polls every 2 seconds only while at least one document is queued or extracting.
+ */
 export function DocumentList({ onOpenDocument }: DocumentListProps) {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +47,7 @@ export function DocumentList({ onOpenDocument }: DocumentListProps) {
     (d) => d.status === 'queued' || d.status === 'extracting'
   );
 
+  // Adaptive polling: pause background requests once all documents reach a terminal state.
   useEffect(() => {
     if (!hasInFlight) return;
     const timer = setInterval(() => {

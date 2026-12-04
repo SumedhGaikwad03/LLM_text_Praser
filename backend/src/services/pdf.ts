@@ -15,6 +15,10 @@ export function normalizeParsedText(raw: string): string {
     .trim();
 }
 
+/**
+ * Extracts and normalizes PDF text without page-separator banners so
+ * pdf-parse markers don't pollute verbatim quote matching or the UI viewer.
+ */
 export async function extractNormalizedTextFromPdf(
   filePath: string
 ): Promise<string> {
@@ -29,6 +33,7 @@ export async function extractNormalizedTextFromPdf(
     }
     return normalized;
   } finally {
+    // Release pdf.js worker/document memory regardless of parse outcome.
     await parser.destroy();
   }
 }

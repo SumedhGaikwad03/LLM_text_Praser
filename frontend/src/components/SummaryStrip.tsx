@@ -1,5 +1,8 @@
 import { ReviewCounts } from '../api/client';
 
+/**
+ * Displays the 5 attention/progress metrics for the selected document version.
+ */
 export function SummaryStrip({ counts }: { counts: ReviewCounts }) {
   return (
     <div className="summary-strip">

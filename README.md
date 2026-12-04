@@ -28,22 +28,33 @@ This system solves that across four guarantees:
 
 ## 2. Architecture & Data Pipeline
 
-```text
-React UI (Vite)
-  └─▶ Express API
-        ├─ 1. Save PDF bytes to repo-root ./uploads/ (multer)
-        ├─ 2. Commit 'queued' version row in PostgreSQL (TX)
-        ├─ 3. Push { versionId } trigger to BullMQ / Redis
-        └─ 4. Return 202 Accepted immediately
-              │
-              ▼
-Worker Process (BullMQ)
-  └─▶ extractor.ts (runVersionExtraction)
-        ├─ 1. Atomic Postgres claim ('extracting' + 2-min lease_expires_at)
-        ├─ 2. pdf.ts      → extract & normalize text once → freeze parsed_text
-        ├─ 3. llm.ts      → structured JSON extraction (temperature: 0, zod check)
-        ├─ 4. verifier.ts → enforce parsedText.includes(evidenceQuote) or mark gap
-        └─ 5. carryover.ts + single-TX commit → extracted_values + 'completed'
+```mermaid
+flowchart TD
+    UI["React UI (Vite)"] -->|"POST PDF"| API["Express API + Multer (Save to ./uploads/)"]
+    API -->|"1. Commit TX: status = queued"| PG[("PostgreSQL (System of Record)")]
+    API -->|"2. Enqueue versionId after COMMIT"| REDIS["Redis + BullMQ (Ephemeral Trigger)"]
+    API -->|"3. 202 Accepted"| UI
+
+    REDIS -->|"Pop job"| WRK["Worker (extractor.ts)"]
+    WRK -->|"Atomic Claim: extracting + 2m lease"| PG
+    WRK --> PDF["pdf.ts (pdf-parse v2 -> normalized parsed_text)"]
+
+    PDF -->|"Empty / scanned PDF"| FAIL["Fail Attempt -> Log in runs"]
+    PDF -->|"Valid text"| LLM["llm.ts (temperature: 0 + Zod check)"]
+
+    LLM -->|"Timeout / rate limit / bad JSON"| FAIL
+    FAIL -->|"Retries remain"| RETRY["Reset status = queued -> BullMQ Backoff"]
+    RETRY -.-> REDIS
+    FAIL -->|"Max attempts reached"| FAILED["status = failed (Retryable in UI)"]
+
+    LLM -->|"Valid JSON"| VER["verifier.ts (Strict parsedText.includes check)"]
+    VER -->|"Quote missing or non-verbatim"| GAP["Mark is_gap = true (value = NULL)"]
+    VER -->|"Exact verbatim quote"| OK["Verified Value + evidenceQuote"]
+
+    GAP --> TX["Single-TX Commit (FOR UPDATE + carryover.ts)"]
+    OK --> TX
+    TX -->|"Already completed or superseded"| ABORT["Abort Commit (Keep history immutable)"]
+    TX -->|"Active version"| DONE["Insert extracted_values -> status = completed"]
 ```
 
 ### End-to-End Flow
@@ -101,10 +112,46 @@ Worker Process (BullMQ)
 
 Defined in [`backend/src/db/schema.sql`](backend/src/db/schema.sql):
 
-```text
-documents (1) ────────< (N) document_versions (1) ────────< (N) extracted_values
-   │                            │                                      │
-   └─ current_version_id ───────┘                                      └─ previous_value_id (self-FK)
+```mermaid
+erDiagram
+    documents ||--o{ document_versions : "has versions"
+    documents |o--o| document_versions : "current_version_id"
+    document_versions ||--o{ extracted_values : "contains fields"
+    extracted_values |o--o| extracted_values : "previous_value_id"
+
+    documents {
+        text id PK
+        text type
+        text title
+        uuid current_version_id FK
+    }
+
+    document_versions {
+        uuid id PK
+        text document_id FK
+        int version_number
+        text file_path
+        text parsed_text
+        text status
+        int attempt_count
+        timestamptz lease_expires_at
+        jsonb runs
+    }
+
+    extracted_values {
+        uuid id PK
+        uuid version_id FK
+        text field_key
+        text value
+        text evidence_quote
+        boolean is_gap
+        text gap_reason
+        text review_status
+        text corrected_value
+        text reviewer_note
+        boolean is_carried_over
+        uuid previous_value_id FK
+    }
 ```
 
 1. **`documents`** — Logical document identity (`id`, `type`, `title`, `current_version_id`).
@@ -119,6 +166,21 @@ documents (1) ────────< (N) document_versions (1) ────�
 ---
 
 ## 5. Redis vs. PostgreSQL Coordination & Failure Recovery
+
+```mermaid
+flowchart LR
+    U["Upload PDF"] --> Q["queued"]
+    Q -->|"Worker Claim (2m lease)"| E["extracting"]
+    E -->|"Verified + Committed"| C["completed"]
+    E -->|"Retries exhausted"| F["failed"]
+    F -->|"Manual Retry API"| Q
+    Q -->|"Newer v(N+1) uploaded"| S["superseded"]
+    E -->|"Newer v(N+1) uploaded"| S
+    E -->|"Crash / Redis FLUSHALL"| R["15s Reconciler (reconciler.ts)"]
+    Q -->|"Missing from Redis"| R
+    R -->|"Re-enqueue if attempts left"| Q
+    R -->|"Attempts exhausted"| F
+```
 
 - **Redis + BullMQ (Ephemeral Trigger Only):** Stores only `{ versionId }` triggers, exponential-backoff timers, and transient worker locks (`jobId: extract-<versionId>`, `removeOnComplete: true`, `removeOnFail: true`).
 - **PostgreSQL (System of Record):** Owns all durable state (`status`, `attempt_count`, `lease_expires_at`, `parsed_text`, `runs`, `extracted_values`).

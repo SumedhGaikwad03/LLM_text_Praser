@@ -10,8 +10,13 @@ import {
 } from './services/queue';
 import { reconcilePendingVersions } from './services/reconciler';
 
+// Tracks versionIds currently executing in this process so the 15s reconciler never steals active jobs.
 const activeVersions = new Set<string>();
 
+/**
+ * Boots the BullMQ extraction worker and runs startup + 15-second reconciliation
+ * to recover any Postgres jobs orphaned by crashes or Redis FLUSHALL.
+ */
 async function startWorker(): Promise<void> {
   await runMigrations();
 

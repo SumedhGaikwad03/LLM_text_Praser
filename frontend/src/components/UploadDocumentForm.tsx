@@ -6,6 +6,9 @@ interface UploadDocumentFormProps {
   onError: (message: string) => void;
 }
 
+/**
+ * Multipart PDF upload form that queues a new v1 document asynchronously.
+ */
 export function UploadDocumentForm({
   onUploaded,
   onError,

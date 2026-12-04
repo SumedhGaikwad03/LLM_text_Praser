@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { ExtractionRunLog } from '../api/client';
 
+/**
+ * Collapsible debug drawer rendering prompt/response attempt logs from document_versions.runs.
+ */
 export function ExtractionRunsPanel({ runs }: { runs: ExtractionRunLog[] }) {
   const [open, setOpen] = useState(false);
 

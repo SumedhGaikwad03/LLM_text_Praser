@@ -110,12 +110,14 @@ documentsRouter.post(
 
     try {
       const result = await withTransaction(async (client) => {
+        // Lock parent document row so concurrent uploads serialize version numbering and supersede checks.
         const docRes = await client.query<{ id: string }>(
           `SELECT id FROM documents WHERE id = $1 FOR UPDATE`,
           [documentId]
         );
         if (docRes.rowCount === 0) return null;
 
+        // Supersede any in-flight version so the newer upload becomes active immediately without waiting.
         const supersededRes = await client.query<{ id: string }>(
           `UPDATE document_versions
            SET status = 'superseded',

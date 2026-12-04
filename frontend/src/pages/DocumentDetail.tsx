@@ -18,6 +18,10 @@ interface DocumentDetailProps {
   onBack: () => void;
 }
 
+/**
+ * Split-screen document review workspace with version switching, field triage,
+ * inline approvals/corrections, and verbatim quote highlighting.
+ */
 export function DocumentDetail({ documentId, onBack }: DocumentDetailProps) {
   const [detail, setDetail] = useState<DocumentDetailData | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<
@@ -76,6 +80,7 @@ export function DocumentDetail({ documentId, onBack }: DocumentDetailProps) {
   const shouldPoll =
     currentVerStatus === 'queued' || currentVerStatus === 'extracting';
 
+  // Poll only while the selected version is still extracting so idle reviews stay quiet.
   useEffect(() => {
     if (!shouldPoll) return;
     const timer = setInterval(() => {

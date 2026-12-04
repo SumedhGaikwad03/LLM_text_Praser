@@ -15,6 +15,10 @@ export interface LlmCallResult {
   durationMs: number;
 }
 
+/**
+ * Preserves the prompt and raw response on parse/validation errors so failed
+ * attempts can still be logged in document_versions.runs for debugging.
+ */
 export class LlmExtractionError extends Error {
   readonly prompt: string;
   readonly rawResponse: string | null;
@@ -78,6 +82,10 @@ function buildExtractionPrompt(
   ].join('\n');
 }
 
+/**
+ * Calls the configured OpenAI-compatible chat endpoint at temperature 0 using
+ * json_object mode, then validates the response shape with Zod before returning.
+ */
 export async function extractFieldsWithLlm(
   docType: DocumentType,
   parsedText: string
