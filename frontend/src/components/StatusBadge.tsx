@@ -1,3 +1,4 @@
 export function StatusBadge({ status }: { status: string }) {
-  return <span>{status}</span>;
+  const normalized = status.toLowerCase().replace(/\s+/g, '_');
+  return <span className={`badge badge-${normalized}`}>{status}</span>;
 }
