@@ -6,6 +6,10 @@ interface DocumentTextViewerProps {
   selectedFieldKey: string | null;
 }
 
+/**
+ * Renders the immutable normalized parsed_text for the selected version and
+ * highlights the active field's verbatim evidenceQuote in place.
+ */
 export function DocumentTextViewer({
   parsedText,
   highlightQuote,

@@ -1,13 +1,12 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  createDocument,
   DocumentSummary,
-  DocumentType,
   fetchDocuments,
   retryVersionExtraction,
   uploadNewVersion,
 } from '../api/client';
 import { StatusBadge } from '../components/StatusBadge';
+import { UploadDocumentForm } from '../components/UploadDocumentForm';
 
 interface DocumentListProps {
   onOpenDocument: (documentId: string) => void;
@@ -17,12 +16,7 @@ export function DocumentList({ onOpenDocument }: DocumentListProps) {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   const [showUpload, setShowUpload] = useState(false);
-  const [docType, setDocType] = useState<DocumentType>('invoice');
-  const [title, setTitle] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const [uploadingVersionDocId, setUploadingVersionDocId] = useState<
     string | null
@@ -56,24 +50,6 @@ export function DocumentList({ onOpenDocument }: DocumentListProps) {
     }, 2000);
     return () => clearInterval(timer);
   }, [hasInFlight, load]);
-
-  async function handleCreateDocument(e: FormEvent) {
-    e.preventDefault();
-    if (!file || !title.trim()) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await createDocument({ type: docType, title: title.trim(), file });
-      setTitle('');
-      setFile(null);
-      setShowUpload(false);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   function triggerNewVersionPicker(docId: string) {
     setUploadingVersionDocId(docId);
@@ -151,50 +127,14 @@ export function DocumentList({ onOpenDocument }: DocumentListProps) {
       {error && <div className="alert-error">{error}</div>}
 
       {showUpload && (
-        <form className="card upload-form" onSubmit={handleCreateDocument}>
-          <h3>Upload New PDF Document</h3>
-          <div className="form-grid">
-            <label className="field-label">
-              Document Type
-              <select
-                value={docType}
-                onChange={(e) => setDocType(e.target.value as DocumentType)}
-              >
-                <option value="invoice">Invoice</option>
-                <option value="lease">Lease</option>
-                <option value="market_report">Market Report</option>
-              </select>
-            </label>
-            <label className="field-label">
-              Title
-              <input
-                type="text"
-                placeholder="e.g. Invoice — Meridian Office Supplies"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field-label">
-              PDF File
-              <input
-                type="file"
-                accept="application/pdf,.pdf"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                required
-              />
-            </label>
-          </div>
-          <div className="form-actions">
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={submitting || !file || !title.trim()}
-            >
-              {submitting ? 'Uploading…' : 'Upload & Queue Extraction'}
-            </button>
-          </div>
-        </form>
+        <UploadDocumentForm
+          onUploaded={async () => {
+            setShowUpload(false);
+            setError(null);
+            await load();
+          }}
+          onError={(msg) => setError(msg)}
+        />
       )}
 
       {loading ? (

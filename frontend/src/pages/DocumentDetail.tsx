@@ -8,7 +8,10 @@ import {
   uploadNewVersion,
 } from '../api/client';
 import { DocumentTextViewer } from '../components/DocumentTextViewer';
+import { ExtractionRunsPanel } from '../components/ExtractionRunsPanel';
+import { FieldReviewCard } from '../components/FieldReviewCard';
 import { StatusBadge } from '../components/StatusBadge';
+import { SummaryStrip } from '../components/SummaryStrip';
 
 interface DocumentDetailProps {
   documentId: string;
@@ -28,7 +31,6 @@ export function DocumentDetail({ documentId, onBack }: DocumentDetailProps) {
   const [correctedInput, setCorrectedInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [showRuns, setShowRuns] = useState(false);
 
   const versionFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -171,11 +173,7 @@ export function DocumentDetail({ documentId, onBack }: DocumentDetailProps) {
     <section className="page-section">
       <div className="detail-header">
         <div>
-          <button
-            type="button"
-            className="btn-link"
-            onClick={onBack}
-          >
+          <button type="button" className="btn-link" onClick={onBack}>
             ← All Documents
           </button>
           <div className="doc-row-title-line">
@@ -271,28 +269,7 @@ export function DocumentDetail({ documentId, onBack }: DocumentDetailProps) {
 
       {version && (
         <>
-          <div className="summary-strip">
-            <div className="summary-metric metric-attention">
-              <span className="metric-num">{version.counts.pending}</span>
-              <span className="metric-label">Needs Review</span>
-            </div>
-            <div className="summary-metric metric-gap">
-              <span className="metric-num">{version.counts.gaps}</span>
-              <span className="metric-label">Gaps</span>
-            </div>
-            <div className="summary-metric metric-approved">
-              <span className="metric-num">{version.counts.approved}</span>
-              <span className="metric-label">Approved</span>
-            </div>
-            <div className="summary-metric metric-corrected">
-              <span className="metric-num">{version.counts.corrected}</span>
-              <span className="metric-label">Corrected</span>
-            </div>
-            <div className="summary-metric metric-carried">
-              <span className="metric-num">{version.counts.carriedOver}</span>
-              <span className="metric-label">Carried Over</span>
-            </div>
-          </div>
+          <SummaryStrip counts={version.counts} />
 
           <div className="detail-grid">
             <div className="fields-column">
@@ -301,207 +278,27 @@ export function DocumentDetail({ documentId, onBack }: DocumentDetailProps) {
                   No extracted values yet for this version.
                 </div>
               ) : (
-                version.extractedValues.map((item) => {
-                  const isSelected = selectedFieldKey === item.fieldKey;
-                  const isEditing = editingValueId === item.id;
-                  const needsAttention =
-                    item.reviewStatus === 'pending' || item.isGap;
-                  const showChangedBanner =
-                    item.previousValue !== null && !item.isCarriedOver;
-
-                  return (
-                    <div
-                      key={item.id}
-                      className={`card field-card ${
-                        isSelected ? 'field-card-selected' : ''
-                      } ${needsAttention ? 'field-card-attention' : ''} ${
-                        item.isGap ? 'field-card-gap' : ''
-                      }`}
-                      onClick={() => setSelectedFieldKey(item.fieldKey)}
-                    >
-                      <div className="field-card-header">
-                        <span className="field-key">{item.fieldKey}</span>
-                        <div className="field-badges">
-                          {item.isGap && <StatusBadge status="gap" />}
-                          <StatusBadge status={item.reviewStatus} />
-                          {item.isCarriedOver && (
-                            <StatusBadge status="carried_over" />
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="field-value-block">
-                        {item.isGap ? (
-                          <div className="gap-box">
-                            <strong>Missing / Unverified (Gap)</strong>
-                            <p>{item.gapReason ?? 'No reason recorded'}</p>
-                            {item.reviewStatus === 'corrected' &&
-                              item.correctedValue && (
-                                <p className="corrected-display">
-                                  Reviewer value:{' '}
-                                  <strong>{item.correctedValue}</strong>
-                                </p>
-                              )}
-                          </div>
-                        ) : item.reviewStatus === 'corrected' ? (
-                          <div>
-                            <div className="corrected-display">
-                              <span className="label-small">
-                                Corrected value:
-                              </span>{' '}
-                              <strong>{item.correctedValue}</strong>
-                            </div>
-                            <div className="original-struck">
-                              <span className="label-small">
-                                Original LLM value:
-                              </span>{' '}
-                              <span>{item.value}</span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="extracted-value">{item.value}</div>
-                        )}
-
-                        {item.reviewerNote && (
-                          <div className="reviewer-note">
-                            Note: {item.reviewerNote}
-                          </div>
-                        )}
-                      </div>
-
-                      {item.evidenceQuote && (
-                        <blockquote className="evidence-quote">
-                          “{item.evidenceQuote}”
-                        </blockquote>
-                      )}
-
-                      {showChangedBanner && item.previousValue && (
-                        <div className="changed-banner">
-                          <strong>
-                            Changed from v
-                            {item.previousValue.versionNumber ?? '?'}
-                          </strong>
-                          <div>
-                            Previous:{' '}
-                            {item.previousValue.isGap
-                              ? `GAP (${item.previousValue.gapReason ?? 'missing'})`
-                              : item.previousValue.correctedValue ??
-                                item.previousValue.value}{' '}
-                            {item.previousValue.reviewStatus && (
-                              <span className="prev-review-tag">
-                                [{item.previousValue.reviewStatus}]
-                              </span>
-                            )}
-                          </div>
-                          {item.previousValue.reviewerNote && (
-                            <div className="muted">
-                              Prev note: {item.previousValue.reviewerNote}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {isEditing ? (
-                        <div
-                          className="correct-form"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            type="text"
-                            placeholder="Enter verified value"
-                            value={correctedInput}
-                            onChange={(e) => setCorrectedInput(e.target.value)}
-                          />
-                          <input
-                            type="text"
-                            placeholder="Optional note (e.g. reason for correction)"
-                            value={noteInput}
-                            onChange={(e) => setNoteInput(e.target.value)}
-                          />
-                          <div className="correct-form-actions">
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              disabled={
-                                savingId === item.id || !correctedInput.trim()
-                              }
-                              onClick={() => void handleSaveCorrection(item)}
-                            >
-                              {savingId === item.id ? 'Saving…' : 'Save'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              onClick={() => setEditingValueId(null)}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div
-                          className="field-actions"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {!item.isGap && (
-                            <button
-                              type="button"
-                              className="btn btn-approve"
-                              disabled={savingId === item.id}
-                              onClick={() => void handleApprove(item)}
-                            >
-                              {item.reviewStatus === 'approved'
-                                ? 'Approved ✓'
-                                : 'Approve'}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            disabled={savingId === item.id}
-                            onClick={() => startCorrect(item)}
-                          >
-                            {item.isGap ? 'Supply Value' : 'Correct'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
+                version.extractedValues.map((item) => (
+                  <FieldReviewCard
+                    key={item.id}
+                    item={item}
+                    isSelected={selectedFieldKey === item.fieldKey}
+                    isEditing={editingValueId === item.id}
+                    isSaving={savingId === item.id}
+                    correctedInput={correctedInput}
+                    noteInput={noteInput}
+                    onSelect={() => setSelectedFieldKey(item.fieldKey)}
+                    onApprove={() => void handleApprove(item)}
+                    onStartCorrect={() => startCorrect(item)}
+                    onCancelCorrect={() => setEditingValueId(null)}
+                    onSaveCorrection={() => void handleSaveCorrection(item)}
+                    onCorrectedInputChange={setCorrectedInput}
+                    onNoteInputChange={setNoteInput}
+                  />
+                ))
               )}
 
-              {version.runs.length > 0 && (
-                <div className="card runs-box">
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => setShowRuns((s) => !s)}
-                  >
-                    {showRuns ? '▾ Hide' : '▸ Show'} Extraction Runs Log (
-                    {version.runs.length})
-                  </button>
-                  {showRuns && (
-                    <div className="runs-list">
-                      {version.runs.map((run, idx) => (
-                        <div key={idx} className="run-item">
-                          <div>
-                            <strong>Attempt #{run.attemptNumber}</strong> —{' '}
-                            {run.model} ({run.status}, {run.durationMs}ms)
-                          </div>
-                          {run.errorMessage && (
-                            <div className="inline-error">
-                              {run.errorMessage}
-                            </div>
-                          )}
-                          {run.rawResponse && (
-                            <pre className="run-raw">{run.rawResponse}</pre>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              <ExtractionRunsPanel runs={version.runs} />
             </div>
 
             <div className="viewer-column">
