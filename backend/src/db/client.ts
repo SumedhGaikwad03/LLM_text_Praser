@@ -5,6 +5,10 @@ export const pool = new Pool({
   connectionString: config.databaseUrl,
 });
 
+/**
+ * Runs a callback inside an explicit Postgres transaction, rolling back on any
+ * error and always returning the pooled client in finally.
+ */
 export async function withTransaction<T>(
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {

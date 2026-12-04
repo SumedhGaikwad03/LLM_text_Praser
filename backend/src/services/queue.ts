@@ -8,6 +8,9 @@ export interface ExtractionJobPayload {
 
 export const EXTRACTION_QUEUE_NAME = 'document-extraction';
 
+/**
+ * BullMQ requires maxRetriesPerRequest: null so blocking worker commands do not time out.
+ */
 export function createRedisConnection(): IORedis {
   return new IORedis(config.redisUrl, {
     maxRetriesPerRequest: null,
@@ -27,6 +30,11 @@ export function extractionJobId(versionId: string): string {
   return `extract-${versionId}`;
 }
 
+/**
+ * Enqueues a lightweight { versionId } trigger.
+ * removeOnComplete/removeOnFail keep Redis ephemeral so Postgres remains the
+ * single source of truth and manual retries are never blocked by stale jobIds.
+ */
 export async function enqueueExtraction(versionId: string): Promise<void> {
   await extractionQueue.add(
     'extract',
@@ -44,6 +52,9 @@ export async function enqueueExtraction(versionId: string): Promise<void> {
   );
 }
 
+/**
+ * Best-effort removal of a queued BullMQ job when a version is superseded or retried.
+ */
 export async function removeJobIfExists(versionId: string): Promise<void> {
   const existing = await extractionQueue.getJob(extractionJobId(versionId));
   if (existing) {
@@ -55,6 +66,9 @@ export async function removeJobIfExists(versionId: string): Promise<void> {
   }
 }
 
+/**
+ * Clears any leftover BullMQ job before re-enqueueing so deterministic jobId never collides.
+ */
 export async function clearAndEnqueueExtraction(
   versionId: string
 ): Promise<void> {

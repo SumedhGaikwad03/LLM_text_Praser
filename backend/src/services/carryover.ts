@@ -30,6 +30,10 @@ export function canonicalQuote(quote: string): string {
   return quote.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Compares each extracted field against the latest completed prior version so
+ * unchanged evidence preserves human reviews while changed fields reset to pending.
+ */
 export async function resolveCarryOver(
   client: PoolClient,
   documentId: string,
