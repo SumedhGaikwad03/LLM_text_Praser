@@ -1,2 +1,34 @@
-// TODO: Step 2 — pdf-parse extraction and canonical text normalization
-export {};
+import fs from 'fs/promises';
+import { PDFParse } from 'pdf-parse';
+
+/**
+ * Normalize extracted PDF text deterministically once per version so the
+ * LLM prompt, verbatim hallucination guard, and review UI share one string.
+ */
+export function normalizeParsedText(raw: string): string {
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export async function extractNormalizedTextFromPdf(
+  filePath: string
+): Promise<string> {
+  const buffer = await fs.readFile(filePath);
+  const parser = new PDFParse({ data: buffer });
+
+  try {
+    const result = await parser.getText({ pageJoiner: '' });
+    const normalized = normalizeParsedText(result.text ?? '');
+    if (!normalized) {
+      throw new Error('PDF contains no extractable text');
+    }
+    return normalized;
+  } finally {
+    await parser.destroy();
+  }
+}

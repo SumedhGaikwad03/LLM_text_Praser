@@ -1,7 +1,7 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
-dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config();
 
 export const config = {
@@ -12,7 +12,7 @@ export const config = {
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   uploadDir: path.resolve(
     __dirname,
-    '../../../',
+    '../../',
     process.env.UPLOAD_DIR ?? './uploads'
   ),
   llm: {
@@ -22,4 +22,5 @@ export const config = {
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 60000),
   },
   maxExtractionAttempts: Number(process.env.MAX_EXTRACTION_ATTEMPTS ?? 3),
+  workerConcurrency: Number(process.env.WORKER_CONCURRENCY ?? 3),
 };
