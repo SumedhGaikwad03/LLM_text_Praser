@@ -177,7 +177,7 @@ End-to-end PDF document extraction, human review, and version-aware re-extractio
   - Build Document List, Upload modals/forms, adaptive 2s polling, and Document Detail view with inline review controls, gap display, version switcher, carry-over badges, previous-version diff, and source quote highlighting.
 - [ ] **Step 5 — End-to-End Verification & Failure Drills:**
   - Test instant upload, duplicate job idempotency, hallucination rejection (`gap`), Redis `FLUSHALL` + server restart recovery, concurrent v2 upload, and v1 → v2 carry-over on the sample PDFs.
-- [ ] **Step 6 — Final `README.md`:**
+- [x] **Step 6 — Final `README.md`:**
   - Document setup, schema relationships, Postgres vs Redis boundary, open design decisions, trade-offs cut for time, and 10,000-document scaling changes.
 
 ---
