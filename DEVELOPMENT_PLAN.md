@@ -169,12 +169,12 @@ End-to-end PDF document extraction, human review, and version-aware re-extractio
 
 - [x] **Step 1 — Workspace, Docker & Database Setup:**
   - Create `docker-compose.yml` (Postgres with `pgdata` volume on `5433:5432` + Redis on `6379`), `.env.example`, backend & frontend project skeletons, plain SQL `schema.sql` + migration runner, and manifest/v1 seeding script.
-- [ ] **Step 2 — PDF Parsing, LLM Extraction & BullMQ Worker:**
-  - Implement `pdf-parse` text extraction + normalization, OpenAI-compatible structured extraction (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `temperature: 0`, `response_format`, `zod` validation), strict verbatim `evidence_quote` hallucination guard, `runs` JSONB audit logging on `document_versions`, idempotent DB transaction commit, and startup/lease `FLUSHALL` reconciler.
-- [ ] **Step 3 — API Routes, Review Actions & Carry-Over Engine:**
-  - Implement Express endpoints, `approve` / `correct` review logic, cross-version evidence matching & carry-over, and `supersede` handling for concurrent uploads.
-- [ ] **Step 4 — React Review UI:**
-  - Build Document List, Upload modals/forms, adaptive polling, and Document Detail view with inline review controls, gap display, version switcher, carry-over badges, previous-version diff, and source quote highlighting.
+- [x] **Step 2 — PDF Parsing, LLM Extraction & BullMQ Worker:**
+  - Implement `pdf-parse` (`v2.4.5`) text extraction + normalization, OpenAI-compatible structured extraction (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `temperature: 0`, `response_format`, `zod` validation), strict verbatim `evidence_quote` hallucination guard, `runs` JSONB audit logging on `document_versions`, cross-version `carryover` resolution, idempotent DB transaction commit, startup/lease `FLUSHALL` reconciler, and idempotent `seed.ts`.
+- [x] **Step 3 — API Routes, Review Actions & Carry-Over Engine:**
+  - Implement Express endpoints (`POST /documents`, `POST /documents/:id/versions`, `POST /documents/:id/versions/:versionId/retry`, `GET /documents`, `GET /documents/:id`, `GET /documents/:id/versions/:versionId`, `POST /values/:valueId/review`, `GET /health`), `approve` / `correct` review logic, cross-version evidence matching & carry-over, and `supersede` handling for concurrent uploads.
+- [x] **Step 4 — React Review UI:**
+  - Build Document List, Upload modals/forms, adaptive 2s polling, and Document Detail view with inline review controls, gap display, version switcher, carry-over badges, previous-version diff, and source quote highlighting.
 - [ ] **Step 5 — End-to-End Verification & Failure Drills:**
   - Test instant upload, duplicate job idempotency, hallucination rejection (`gap`), Redis `FLUSHALL` + server restart recovery, concurrent v2 upload, and v1 → v2 carry-over on the sample PDFs.
 - [ ] **Step 6 — Final `README.md`:**
