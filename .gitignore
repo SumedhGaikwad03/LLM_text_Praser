@@ -3,4 +3,5 @@ dist/
 .env
 uploads/
 *.log
+*.tsbuildinfo
 .DS_Store
